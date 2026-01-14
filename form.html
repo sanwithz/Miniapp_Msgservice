@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบแจ้งเตือนการจอง</title>
+    <link rel="icon" href="https://developers.line.biz/images/icons/products/light/mini.svg">
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #06C755; 
+            --primary-gradient: linear-gradient(135deg, #06C755 0%, #00B900 100%);
+            --background-color: #F8FAFC;
+            --card-bg: #FFFFFF;
+            --text-main: #1E293B;
+            --text-secondary: #64748B;
+            --input-border: #E2E8F0;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            --radius: 24px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-main);
+            padding: 16px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        /* Profile Section */
+        .profile-card {
+            display: flex;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 16px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            gap: 12px;
+        }
+
+        #userImage {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #eee;
+        }
+
+        .profile-info h2 { font-size: 16px; font-weight: 600; }
+        .profile-info p { font-size: 12px; color: var(--text-secondary); }
+
+        /* Form Card */
+        .booking-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+        }
+
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 20px; color: var(--primary-color); }
+        .header p { font-size: 14px; color: var(--text-secondary); }
+
+        .form-group { margin-bottom: 16px; text-align: left; }
+        .form-group label { display: block; font-size: 14px; margin-bottom: 6px; font-weight: 500; }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid var(--input-border);
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary-color);
+            background: #F0FFF4;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 10px 15px -3px rgba(6, 199, 85, 0.3);
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-submit:disabled { opacity: 0.7; cursor: not-allowed; }
+
+        .spinner {
+            width: 20px; height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #statusMessage {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            display: none;
+            text-align: center;
+        }
+        .success-msg { background: #DCFCE7; color: #166534; }
+        .error-msg { background: #FEE2E2; color: #991B1B; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Profile Header -->
+        <div id="userProfile" class="profile-card">
+            <img id="userImage" src="" alt="User">
+            <div class="profile-info">
+                <h2 id="userName">...</h2>
+                <p>สมาชิก MINI App</p>
+            </div>
+        </div>
+
+        <!-- Booking Form -->
+        <div class="booking-card">
+            <div class="header">
+                <h1>📅 แจ้งเตือนการจอง</h1>
+                <p>กรุณากรอกข้อมูลเพื่อรับการยืนยัน</p>
+            </div>
+
+            <div class="form-group">
+                <label>ชื่อผู้จอง</label>
+                <input type="text" id="custName" class="form-input" placeholder="ระบุชื่อของคุณ">
+            </div>
+
+            <div class="form-group">
+                <label>บริการที่เลือก</label>
+                <select id="custService" class="form-input">
+                    <option value="ตรวจเช็คสภาพรถ">ตรวจเช็คสภาพรถ</option>
+                    <option value="เปลี่ยนถ่ายน้ำมันเครื่อง">เปลี่ยนถ่ายน้ำมันเครื่อง</option>
+                    <option value="ซ่อมบำรุงทั่วไป">ซ่อมบำรุงทั่วไป</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>วันที่นัดหมาย</label>
+                <input type="date" id="custDate" class="form-input">
+            </div>
+
+            <button id="sendBtn" class="btn-submit" onclick="handleBooking()">
+                <span id="btnText">ยืนยันและส่งการแจ้งเตือน</span>
+                <div id="btnLoader" class="spinner"></div>
+            </button>
+
+            <div id="statusMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        const LIFF_ID = "2008892405-KJgqOjth"; 
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw7Jax-ofdzThxv_b6tHm2VQjXUHtkYdbINjnklazcBoBIdq0h67wfEPDZmT3gb75lP6A/exec"; 
+
+        async function main() {
+            try {
+                await liff.init({ liffId: LIFF_ID });
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                } else {
+                    const profile = await liff.getProfile();
+                    document.getElementById('userImage').src = profile.pictureUrl;
+                    document.getElementById('userName').innerText = profile.displayName;
+                    document.getElementById('custName').value = profile.displayName; // Default name
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+        main();
+
+        async function handleBooking() {
+            const name = document.getElementById('custName').value;
+            const service = document.getElementById('custService').value;
+            const date = document.getElementById('custDate').value;
+
+            if(!name || !date) {
+                showStatus("กรุณากรอกข้อมูลให้ครบถ้วน", false);
+                return;
+            }
+
+            setLoading(true);
+            try {
+                const accessToken = liff.getAccessToken();
+                const bookingData = {
+                    name, service, date,
+                    orderId: "BK-" + Date.now().toString().slice(-6)
+                };
+
+                const response = await fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ 
+                        liffAccessToken: accessToken,
+                        bookingData: bookingData
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showStatus("การจองสำเร็จ! ตรวจสอบข้อความใน LINE", true);
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                showStatus("เกิดข้อผิดพลาด: " + error.message, false);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            const btn = document.getElementById('sendBtn');
+            const text = document.getElementById('btnText');
+            const loader = document.getElementById('btnLoader');
+            btn.disabled = isLoading;
+            text.style.display = isLoading ? 'none' : 'block';
+            loader.style.display = isLoading ? 'block' : 'none';
+        }
+
+        function showStatus(msg, isSuccess) {
+            const statusMsg = document.getElementById('statusMessage');
+            statusMsg.innerText = msg;
+            statusMsg.style.display = 'block';
+            statusMsg.className = isSuccess ? 'success-msg' : 'error-msg';
+        }
+    </script>
+</body>
+</html>
