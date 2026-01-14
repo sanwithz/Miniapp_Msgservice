@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Messages (GAS Version)</title>
+    <link rel="icon" href="https://developers.line.biz/images/icons/products/light/mini.svg">
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #06C755; 
+            --primary-gradient: linear-gradient(135deg, #06C755 0%, #00B900 100%);
+            --background-color: #F2F5F8;
+            --card-bg: #FFFFFF;
+            --text-main: #1A1A1A;
+            --text-secondary: #888888;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            --radius: 20px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: var(--background-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-main);
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .icon-wrapper {
+            width: 80px; height: 80px;
+            background: #E8FAF0;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 20px;
+        }
+
+        .icon-wrapper svg { width: 40px; height: 40px; fill: var(--primary-color); }
+
+        h1 { font-size: 24px; font-weight: 600; margin-bottom: 10px; }
+        p { color: var(--text-secondary); font-size: 14px; margin-bottom: 30px; }
+
+        .btn {
+            display: block; width: 100%; padding: 15px;
+            border: none; border-radius: 12px;
+            background: var(--primary-gradient);
+            color: white; font-size: 16px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(6, 199, 85, 0.3);
+        }
+
+        .btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; }
+
+        .spinner {
+            display: none; width: 20px; height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%; border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #statusMessage { margin-top: 20px; font-size: 14px; font-weight: 500; }
+        .success { color: var(--primary-color); }
+        .error { color: #FF4B4B; }
+
+        #userProfile { display: none; margin-bottom: 20px; }
+        #userProfile img { width: 60px; height: 60px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="icon-wrapper">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/>
+            </svg>
+        </div>
+
+        <div id="userProfile">
+            <img id="userImage" src="" alt="User">
+            <p id="userName">ยินดีต้อนรับ</p>
+        </div>
+
+        <h1>แจ้งเตือนการจอง</h1>
+        <p>ส่งข้อมูลผ่าน Google Apps Script</p>
+
+        <button id="sendBtn" class="btn" onclick="sendNotification()">
+            <span id="btnText">ส่งการแจ้งเตือน</span>
+            <div id="btnLoader" class="spinner"></div>
+        </button>
+
+        <div id="statusMessage"></div>
+    </div>
+
+    <script>
+        const LIFF_ID = "2008892405-KJgqOjth"; 
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw7Jax-ofdzThxv_b6tHm2VQjXUHtkYdbINjnklazcBoBIdq0h67wfEPDZmT3gb75lP6A/exec"; 
+
+        const btn = document.getElementById('sendBtn');
+        const btnText = document.getElementById('btnText');
+        const btnLoader = document.getElementById('btnLoader');
+        const statusMsg = document.getElementById('statusMessage');
+
+        async function main() {
+            try {
+                await liff.init({ liffId: LIFF_ID });
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                } else {
+                    const profile = await liff.getProfile();
+                    document.getElementById('userImage').src = profile.pictureUrl;
+                    document.getElementById('userName').innerText = profile.displayName;
+                    document.getElementById('userProfile').style.display = 'block';
+                }
+            } catch (err) {
+                showStatus("LIFF Error: " + err.message, false);
+            }
+        }
+
+        main();
+
+        async function sendNotification() {
+            setLoading(true);
+            try {
+                const accessToken = liff.getAccessToken();
+                
+                // ใช้ fetch ส่งข้อมูลไปยัง Google Apps Script
+                const response = await fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ liffAccessToken: accessToken })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showStatus("ส่งสำเร็จ! บันทึกลง Sheet แล้ว", true);
+                } else {
+                    throw new Error(data.error || "API Error");
+                }
+            } catch (error) {
+                showStatus("ผิดพลาด: " + error.message, false);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            btn.disabled = isLoading;
+            btnText.style.display = isLoading ? 'none' : 'block';
+            btnLoader.style.display = isLoading ? 'block' : 'none';
+        }
+
+        function showStatus(message, isSuccess) {
+            statusMsg.innerText = message;
+            statusMsg.className = isSuccess ? 'success' : 'error';
+        }
+    </script>
+</body>
+</html>
